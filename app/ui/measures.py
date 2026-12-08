@@ -1,11 +1,11 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QListView, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from ..services import ACTION_STATUSES, fmt_date
 from .common import FormDialog, btn, confirm, page_header, warn
 from .profile import action_dialog
 from .theme import DANGER, INFO, NEUTRAL, SUCCESS
-from .widgets import card, label
+from .widgets import card, label, splitter
 
 DOTS = {"Запланировано": NEUTRAL[1], "В процессе": INFO[1], "Выполнено": SUCCESS[1], "Отменено": DANGER[1]}
 
@@ -20,9 +20,31 @@ class KanbanList(QListWidget):
         self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.setSpacing(2)
+        # карточка растягивается на всю ширину колонки, длинный текст переносится, а не обрезается
+        self.setWordWrap(True)
+        self.setResizeMode(QListView.ResizeMode.Adjust)
+        self.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setMinimumWidth(170)
+
+    def fit_items(self):
+        """Высота каждой карточки — по реальному числу строк текста при текущей ширине колонки."""
+        w = max(self.viewport().width() - 2 * 2 - 2 * 10 - 2 - 8, 60)   # поля списка, отступы и рамка карточки
+        fm = self.fontMetrics()
+        for i in range(self.count()):
+            it = self.item(i)
+            h = fm.boundingRect(QRect(0, 0, w, 10000), Qt.TextFlag.TextWordWrap, it.text()).height()
+            it.setSizeHint(QSize(w, h + 2 * 10 + 2 + 8))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if e.size().width() != e.oldSize().width():
+            self.fit_items()
 
     def dropEvent(self, e):
         super().dropEvent(e)
+        self.fit_items()
         self.dropped.emit()
 
 
@@ -39,8 +61,7 @@ class MeasuresPage(QWidget):
         head.addWidget(btn("Удалить", "danger", self.delete))
         head.addWidget(btn("+ Новая мера", None, self.add))
         lay.addLayout(head)
-        cols = QHBoxLayout()
-        cols.setSpacing(12)
+        cols = []
         self.lists, self.titles = {}, {}
         for st in ACTION_STATUSES:
             c = card()
@@ -53,8 +74,9 @@ class MeasuresPage(QWidget):
             lw.itemClicked.connect(lambda _, cur=lw: self._select(cur))
             self.lists[st] = lw
             c.layout().addWidget(lw, 1)
-            cols.addWidget(c, 1)
-        lay.addLayout(cols, 1)
+            cols.append(c)
+        # ширину колонок можно менять, перетаскивая разделитель между ними
+        lay.addWidget(splitter(cols), 1)
 
     def _select(self, current):
         for lw in self.lists.values():
@@ -72,6 +94,7 @@ class MeasuresPage(QWidget):
             self.lists[st].addItem(it)
             self.status_of[a["action_id"]] = st
         for st, lw in self.lists.items():
+            lw.fit_items()
             self.titles[st].setText(f"{st}  ·  {lw.count()}")
 
     def sync(self):

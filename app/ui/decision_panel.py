@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QHeaderView, QScrollArea, 
 from ..decision import CRITERIA, DEFAULT_WEIGHTS, FACTOR_RU
 from .common import FormDialog, btn, cell, confirm, make_table, selected_id, warn
 from .theme import CHART, SUCCESS
-from .widgets import BarChart, card, label
+from .widgets import BarChart, card, label, splitter
 
 SHORT = {"Беседа с тьютором": "Беседа", "Консультация по предмету": "Консультация", "Дополнительные занятия": "Доп. занятия",
          "График пересдач": "Пересдачи", "Связь с родителями": "Родители", "Пересмотр графика": "График"}
@@ -153,13 +153,10 @@ class DecisionPanel(QScrollArea):
         tc.layout().addWidget(self.table)
         v.addWidget(tc)
 
-        bot = QHBoxLayout()
-        bot.setSpacing(12)
         cc = card()
         cc.layout().addWidget(label("Итоговые баллы", "h2"))
         self.chart = BarChart("")
         cc.layout().addWidget(self.chart)
-        bot.addWidget(cc, 2)
         self.expl = card()
         self.expl.setProperty("tone", "info")
         self.expl.layout().addWidget(label("Рекомендуемое решение", "h2"))
@@ -169,8 +166,7 @@ class DecisionPanel(QScrollArea):
         self.assign_btn = btn("Назначить выбранную меру", None, self._assign)
         self.assign_btn.setVisible(can_edit)
         self.expl.layout().addWidget(self.assign_btn)
-        bot.addWidget(self.expl, 3)
-        v.addLayout(bot)
+        v.addWidget(splitter([cc, self.expl], [2, 3]))
 
         if can_edit:
             ed = card()

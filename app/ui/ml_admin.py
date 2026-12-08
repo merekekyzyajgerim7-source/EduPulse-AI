@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QHeaderView, QScrollAre
 from ..ml_model import ALGO_RU, FEATURE_RU, LIMITATIONS, evaluate_datasets
 from .common import btn, cell, info, make_table, warn
 from .theme import CHART, SUCCESS
-from .widgets import BarChart, card, label
+from .widgets import BarChart, card, label, splitter
 
 SHORT = {"absence_pct": "Пропуски", "avg_grade": "Ср. балл", "fails_streak": "Двойки", "open_debts": "Долги",
          "grade_drop": "Падение", "course": "Курс"}
@@ -38,8 +38,6 @@ class MLAdminTab(QScrollArea):
         top.layout().addLayout(row)
         v.addWidget(top)
 
-        mid = QHBoxLayout()
-        mid.setSpacing(12)
         cmp_card = card()
         cmp_card.layout().addWidget(label("Сравнение алгоритмов (тестовая выборка)", "h2"))
         self.t_cmp = make_table(["Алгоритм", "Accuracy", "Precision", "Recall", "F1", "Матрица ошибок", "Выбран"])
@@ -49,15 +47,13 @@ class MLAdminTab(QScrollArea):
             "Accuracy — доля верных ответов; Precision — сколько из «будет долг» оказались правы; Recall — какую долю "
             "реальных должников модель нашла; F1 — баланс Precision и Recall. Матрица: [[верно «нет», ложная тревога], "
             "[пропущенный должник, верно «да»]].", "muted", True))
-        mid.addWidget(cmp_card, 3)
         imp_card = card()
         imp_card.layout().addWidget(label("Важность признаков", "h2"))
         self.imp_chart = BarChart("%")
         imp_card.layout().addWidget(self.imp_chart)
         imp_card.layout().addWidget(label("Насколько падает точность модели, если перемешать признак "
                                           "(permutation importance).", "muted", True))
-        mid.addWidget(imp_card, 2)
-        v.addLayout(mid)
+        v.addWidget(splitter([cmp_card, imp_card], [3, 2]))
 
         ds = card()
         ds.layout().addWidget(label("Проверка на трёх разных наборах данных", "h2"))

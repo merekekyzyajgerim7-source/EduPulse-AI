@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 from ..services import LEVEL_RU, fmt_date
 from .common import btn, cell, make_table, page_header
 from .theme import CHART, DANGER, INFO, LEVEL_COLORS, SUCCESS, TEXT, WARNING
-from .widgets import BarChart, Donut, KpiCard, LineChart, RiskBadge, StatusChip, card, label
+from .widgets import BarChart, Donut, KpiCard, LineChart, RiskBadge, StatusChip, card, label, splitter
 
 
 class DashboardPage(QWidget):
@@ -36,19 +36,15 @@ class DashboardPage(QWidget):
             row.addWidget(self.kpi[key])
         lay.addLayout(row)
 
-        charts = QHBoxLayout()
-        charts.setSpacing(14)
+        charts = []
         self.donut, self.line, self.bars = Donut(), LineChart(0, None, "%"), BarChart("%")
         for title, w in (("Распределение по уровням риска", self.donut),
                          ("Динамика риска по месяцам, %", self.line), ("Пропуски по группам", self.bars)):
             c = card()
             c.layout().addWidget(label(title, "h2"))
             c.layout().addWidget(w)
-            charts.addWidget(c, 1)
-        lay.addLayout(charts)
+            charts.append(c)
 
-        bottom = QHBoxLayout()
-        bottom.setSpacing(14)
         tc = card()
         head = QHBoxLayout()
         head.addWidget(label("Топ студентов группы риска", "h2"))
@@ -56,17 +52,18 @@ class DashboardPage(QWidget):
         head.addWidget(btn("Все студенты", "ghost", lambda: self.goto.emit("students")))
         tc.layout().addLayout(head)
         self.table = make_table(["ФИО", "Группа", "% пропусков", "Долги", "Индекс", "Уровень", ""])
-        self.table.setMinimumHeight(290)
-        tc.layout().addWidget(self.table)
-        bottom.addWidget(tc, 3)
+        self.table.setMinimumHeight(220)
+        tc.layout().addWidget(self.table, 1)
         ac = card()
         ac.layout().addWidget(label("Последние оповещения", "h2"))
         self.alerts_box = QVBoxLayout()
         self.alerts_box.setSpacing(8)
         ac.layout().addLayout(self.alerts_box)
         ac.layout().addStretch()
-        bottom.addWidget(ac, 2)
-        lay.addLayout(bottom)
+        # все панели тянутся: ширина — разделителями между карточками, высота — разделителем между рядами
+        rows = splitter([splitter(charts), splitter([tc, ac], [3, 2])], [2, 3], vertical=True)
+        rows.setMinimumHeight(700)
+        lay.addWidget(rows, 1)
 
     def refresh(self):
         d = self.svc.stats.dashboard()

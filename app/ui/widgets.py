@@ -3,11 +3,11 @@ import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QSplitter, QSplitterHandle, QVBoxLayout, QWidget
 
 from ..services import LEVEL_RU
 from .theme import (ATT_COLORS, CRITICAL, DANGER, INFO, SUCCESS, WARNING, ATT_GLYPH, BORDER, CHART, LEVEL_COLORS, LEVEL_GLYPH, MUTED, NEUTRAL, STATUS_COLORS, TEXT,
-                    badge_css)
+                    badge_css, PRIMARY, BORDER_STRONG)
 
 
 def card(layout=None, margins=(18, 16, 18, 16), spacing=10):
@@ -20,8 +20,62 @@ def card(layout=None, margins=(18, 16, 18, 16), spacing=10):
     return f
 
 
+class WrapLabel(QLabel):
+    """Подпись, которая не обрезается: при переносе строк сообщает раскладке реальную высоту текста."""
+
+    def minimumSizeHint(self):
+        s = super().minimumSizeHint()
+        if self.wordWrap() and self.width() > 0:
+            s.setHeight(max(s.height(), self.heightForWidth(self.width())))
+        return s
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.wordWrap() and e.size().width() != e.oldSize().width():
+            self.updateGeometry()
+
+
+class _Grip(QSplitterHandle):
+    """Ручка разделителя: короткая полоска по центру, при наведении — основной цвет."""
+
+    def __init__(self, orientation, parent):
+        super().__init__(orientation, parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(PRIMARY if self.underMouse() else BORDER_STRONG))
+        w, h, r = self.width(), self.height(), self.rect()
+        bar = QRectF(w / 2 - 2, h / 2 - 22, 4, 44) if self.orientation() == Qt.Orientation.Horizontal             else QRectF(w / 2 - 22, h / 2 - 2, 44, 4)
+        p.drawRoundedRect(bar, 2, 2)
+
+
+class _Splitter(QSplitter):
+    def createHandle(self):
+        return _Grip(self.orientation(), self)
+
+
+def splitter(widgets, stretch=None, vertical=False, name="split"):
+    """Панели, размер которых пользователь меняет мышью (ручка между ними подсвечивается)."""
+    sp = _Splitter(Qt.Orientation.Vertical if vertical else Qt.Orientation.Horizontal)
+    sp.setObjectName(name)
+    sp.setChildrenCollapsible(False)
+    sp.setHandleWidth(14)
+    for i, w in enumerate(widgets):
+        if not isinstance(w, QWidget):           # раскладку оборачиваем в виджет
+            box = QWidget()
+            w.setContentsMargins(0, 0, 0, 0)
+            box.setLayout(w)
+            w = box
+        sp.addWidget(w)
+        sp.setStretchFactor(i, (stretch or [1] * len(widgets))[i])
+    return sp
+
+
 def label(text, name=None, wrap=False):
-    lb = QLabel(text)
+    lb = WrapLabel(text)
     if name:
         lb.setObjectName(name)
     lb.setWordWrap(wrap)
@@ -133,7 +187,7 @@ class LineChart(_Chart):
     def __init__(self, ymin=None, ymax=None, suffix=""):
         super().__init__()
         self.series, self.labels, self.ymin, self.ymax, self.suffix = [], [], ymin, ymax, suffix
-        self.setMinimumSize(300, 170)
+        self.setMinimumSize(220, 170)
 
     def set_data(self, labels, series):
         self.labels, self.series = labels, series
@@ -172,7 +226,7 @@ class BarChart(_Chart):
     def __init__(self, suffix="%"):
         super().__init__()
         self.data, self.suffix = [], suffix
-        self.setMinimumSize(300, 170)
+        self.setMinimumSize(220, 170)
 
     def set_data(self, data):
         self.data = data
@@ -226,7 +280,7 @@ class Heatmap(_Chart):
     def __init__(self):
         super().__init__()
         self.cells = []  # список строк-недель по 7 состояний
-        self.setMinimumSize(300, 170)
+        self.setMinimumSize(220, 170)
 
     def set_cells(self, weeks):
         self.cells = weeks

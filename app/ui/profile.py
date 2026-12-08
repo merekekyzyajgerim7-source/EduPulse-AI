@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
 from ..grade_model import predict_next_grade
 from ..services import ACTION_STATUSES, ATT_RU, LEVEL_RU, fmt_date, initials
@@ -10,7 +10,7 @@ from .decision_panel import DecisionPanel
 from .forecast_panel import ForecastPanel
 from .students import student_dialog
 from .theme import CHART, DANGER, PRIMARY, PRIMARY_SOFT, SUCCESS, WARNING
-from .widgets import Gauge, Heatmap, LineChart, RiskBadge, card, label
+from .widgets import Gauge, Heatmap, LineChart, RiskBadge, card, label, splitter
 
 
 def action_dialog(svc, parent, student_id=None, action_type="Беседа с тьютором"):
@@ -86,15 +86,14 @@ class ProfilePage(QWidget):
     def _build_tabs(self):
         ov = QWidget()
         g = QVBoxLayout(ov)
-        g.setContentsMargins(0, 0, 0, 0)
+        g.setContentsMargins(0, 0, 8, 0)
         g.setSpacing(12)
-        top = QHBoxLayout()
-        top.setSpacing(12)
         self.crit_card = card()
         self.crit_card.layout().addWidget(label("Разбор индекса риска", "h2"))
         self.crit_box = QVBoxLayout()
+        self.crit_box.setSpacing(10)
         self.crit_card.layout().addLayout(self.crit_box)
-        top.addWidget(self.crit_card, 3)
+        self.crit_card.layout().addStretch()
         self.ai = card()
         self.ai.setProperty("tone", "info")
         self.ai.layout().addWidget(label("Прогноз оценки и меры поддержки", "h2"))
@@ -102,16 +101,13 @@ class ProfilePage(QWidget):
         self.ai.layout().addLayout(self.rec_box)
         self.ai.layout().addStretch()
         self.ai.layout().addWidget(btn("Назначить меру поддержки", None, self.assign))
-        top.addWidget(self.ai, 2)
-        g.addLayout(top)
+        g.addWidget(splitter([self.crit_card, self.ai], [3, 2]))
         self.ml_card = card()
         self.ml_card.setProperty("tone", "info")
         self.ml_box = QVBoxLayout()
         self.ml_box.setSpacing(6)
         self.ml_card.layout().addLayout(self.ml_box)
         g.addWidget(self.ml_card)
-        bot = QHBoxLayout()
-        bot.setSpacing(12)
         hc, gc, dc = card(), card(), card()
         self.heat, self.grades_chart = Heatmap(), LineChart(2, 5)
         hc.layout().addWidget(label("Посещаемость (5 недель)", "h2"))
@@ -123,10 +119,13 @@ class ProfilePage(QWidget):
         self.debt_box = QVBoxLayout()
         dc.layout().addLayout(self.debt_box)
         dc.layout().addStretch()
-        for w in (hc, gc, dc):
-            bot.addWidget(w, 1)
-        g.addLayout(bot)
-        self.stack.addWidget(ov)
+        g.addWidget(splitter([hc, gc, dc]))
+        g.addStretch()
+        # обзор прокручивается: на маленьком экране карточки не сжимаются и текст не наезжает друг на друга
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(ov)
+        self.stack.addWidget(scroll)
         self.t_att = make_table(["Дата", "Предмет", "Статус"])
         self.t_gr = make_table(["Дата", "Предмет", "Оценка", "Преподаватель"])
         self.t_debt = make_table(["Предмет", "Тип", "Статус", "Срок"])
@@ -179,10 +178,9 @@ class ProfilePage(QWidget):
         self.badge.set_level(risk["level"])
         self._clear(self.crit_box)
         for p in risk["parts"]:
-            r = QHBoxLayout()
-            r.addWidget(label(p["name"], "h2"), 1)
-            r.addWidget(label(f"значение {p['value']:g} · порог {p['threshold']:g} · вес {p['weight']:g}% · вклад {p['contribution']:.0f}", "muted"))
-            self.crit_box.addLayout(r)
+            self.crit_box.addWidget(label(p["name"], "h2", True))
+            self.crit_box.addWidget(label(
+                f"значение {p['value']:g} · порог {p['threshold']:g} · вес {p['weight']:g}% · вклад {p['contribution']:.0f}", "muted", True))
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setValue(int(p["score"] * 100))

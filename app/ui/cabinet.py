@@ -7,7 +7,7 @@ from ..mobile_export import scenario_export
 from .common import btn
 from .forecast_panel import ForecastPanel
 from .theme import LEVEL_COLORS
-from .widgets import card, label
+from .widgets import card, label, splitter
 
 HELLO = {"low": ("Всё идёт хорошо", "Ты молодец! Продолжай в том же духе — мы рядом, если понадобится помощь."),
          "medium": ("Стоит уделить внимание", "Есть над чем поработать, и это нормально. Тьютор поможет составить план."),
@@ -69,8 +69,6 @@ class CabinetWindow(QMainWindow):
             k.layout().addWidget(label(sub, "muted"))
             row.addWidget(k, 1)
         lay.addLayout(row)
-        cols = QHBoxLayout()
-        cols.setSpacing(14)
         rc = card()
         rc.layout().addWidget(label("Рекомендации тьютора", "h2"))
         acts = [a for a in d["actions"] if a["status"] in ("Запланировано", "В процессе")]
@@ -81,7 +79,6 @@ class CabinetWindow(QMainWindow):
         if not acts and not d["debts"]:
             rc.layout().addWidget(label("Пока всё спокойно — новых заданий нет.", "muted"))
         rc.layout().addStretch()
-        cols.addWidget(rc, 1)
         nc = card()
         nc.layout().addWidget(label("Уведомления", "h2"))
         notes = [n for n in svc.alerts.list(student_id=sid) if n["recipient"] == "student"]
@@ -90,8 +87,7 @@ class CabinetWindow(QMainWindow):
         if not notes:
             nc.layout().addWidget(label("Новых уведомлений нет.", "muted"))
         nc.layout().addStretch()
-        cols.addWidget(nc, 1)
-        lay.addLayout(cols)
+        lay.addWidget(splitter([rc, nc]))
         fc = card()
         fc.layout().addWidget(label("Учебный прогноз", "h2"))
         fc.layout().addWidget(label("Узнайте, какие оценки нужны для вашей цели, проверьте условия стипендии и риск задолженности. "

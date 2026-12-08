@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidg
 
 from ..services import ALERT_STATUSES, fmt_date
 from .common import btn, cell, info, make_table, page_header, selected_id, status_cell
-from .widgets import card, label
+from .widgets import card, label, splitter
 
 
 class AlertsPage(QWidget):
@@ -23,13 +23,10 @@ class AlertsPage(QWidget):
             w.currentIndexChanged.connect(self.refresh)
             head.addWidget(w)
         lay.addLayout(head)
-        body = QHBoxLayout()
-        body.setSpacing(14)
         self.table = make_table(["Студент", "Сообщение", "Канал", "Отправка", "Дата"])
         self.table.itemSelectionChanged.connect(self.show_detail)
-        body.addWidget(self.table, 3)
         self.drawer = card()
-        self.drawer.setMinimumWidth(330)
+        self.drawer.setMinimumWidth(260)
         self.drawer.layout().addWidget(label("Детали уведомления", "h2"))
         self.d_name = label("Выберите уведомление", "h1", True)
         self.d_msg = label("", "muted", True)
@@ -47,8 +44,7 @@ class AlertsPage(QWidget):
         self.b_tutor = btn("Уведомить тьютора", "ghost", self.notify_tutor)
         self.drawer.layout().addWidget(self.b_send)
         self.drawer.layout().addWidget(self.b_tutor)
-        body.addWidget(self.drawer, 2)
-        lay.addLayout(body, 1)
+        lay.addWidget(splitter([self.table, self.drawer], [3, 2]), 1)
 
     def refresh(self):
         self.rows = self.svc.alerts.list(self.f_channel.currentData() or None, self.f_status.currentData() or None)

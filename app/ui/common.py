@@ -1,7 +1,7 @@
 """Вспомогательные функции интерфейса: таблицы, диалоги, генератор форм."""
 from datetime import date
 
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
                                QFormLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox,
@@ -27,6 +27,69 @@ class DataTable(QTableWidget):
     def __init__(self, rows, cols, empty="Нет данных для отображения"):
         super().__init__(rows, cols)
         self.empty_text = empty
+        # ширина колонок: по содержимому, лишнее место делится между колонками; границы колонок можно тянуть мышью
+        self._fitting, self._user_sized, self._fit_pending = False, False, False
+        self.horizontalHeader().sectionResized.connect(self._on_user_resize)
+        m = self.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.dataChanged, m.modelReset):
+            sig.connect(self._schedule_fit)
+
+    def _on_user_resize(self, *_):
+        if not self._fitting:
+            self._user_sized = True
+
+    def _schedule_fit(self, *_):
+        if not self._fit_pending:
+            self._fit_pending = True
+            QTimer.singleShot(0, self.fit_columns)
+
+    def fit_columns(self):
+        """Колонки не меньше своего содержимого; если таблица шире — остаток распределяется пропорционально."""
+        self._fit_pending = False
+        hh = self.horizontalHeader()
+        cols = [c for c in range(self.columnCount()) if not self.isColumnHidden(c)]
+        if not cols or self._user_sized:
+            return
+        self._fitting = True
+        try:
+            want, fixed = {}, set()
+            for c in cols:
+                w = max(hh.sectionSizeHint(c), self.sizeHintForColumn(c))
+                for r in range(min(self.rowCount(), 200)):      # кнопки и бейджи внутри ячеек
+                    cw = self.cellWidget(r, c)
+                    if cw is not None:
+                        w = max(w, cw.sizeHint().width() + 16)
+                        fixed.add(c)
+                w += 12
+                want[c] = min(w, 420)
+            avail = self.viewport().width()
+            extra = avail - sum(want.values())
+            total = sum(want.values()) or 1
+            if extra < 0:      # не помещается: сначала сужаем заголовки до ширины данных, потом — текст (полный текст в подсказке)
+                flex = [c for c in cols if c not in fixed]
+                data_w = {c: max(self.sizeHintForColumn(c) + 12, 60) for c in flex}
+                slack = {c: max(want[c] - data_w[c], 0) for c in flex}
+                s_total = sum(slack.values())
+                if s_total:
+                    cut = min(-extra, s_total)
+                    for c in flex:
+                        want[c] -= int(cut * slack[c] / s_total)
+                    extra = avail - sum(want.values())
+                if extra < 0:
+                    room = sum(want[c] for c in flex) or 1
+                    for c in flex:
+                        want[c] = max(60, int(want[c] + extra * want[c] / room))
+                extra, total = 0, sum(want.values()) or 1
+            for c in cols:
+                w = want[c] + (int(extra * want[c] / total) if extra > 0 else 0)
+                if hh.sectionResizeMode(c) == QHeaderView.ResizeMode.Interactive:
+                    hh.resizeSection(c, w)
+        finally:
+            self._fitting = False
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._schedule_fit()
 
     def paintEvent(self, e):
         super().paintEvent(e)
@@ -47,13 +110,16 @@ def make_table(headers, resize_last=False, empty="Нет данных для о�
     t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     t.setShowGrid(False)
-    t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+    t.horizontalHeader().setMinimumSectionSize(60)
     t.horizontalHeader().setHighlightSections(False)
+    t.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
     return t
 
 
 def cell(text, uid=None, color=None, bold=False):
     it = QTableWidgetItem("" if text is None else str(text))
+    it.setToolTip(it.text())          # полный текст при наведении, если колонка узкая
     if uid is not None:
         it.setData(Qt.ItemDataRole.UserRole, uid)
     if color:
